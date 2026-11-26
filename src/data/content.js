@@ -30,7 +30,7 @@ export const FEATURES = [
   },
   {
     title: 'Stays on this device',
-    body: 'Forms and responses live in your browser’s local storage. Nothing is transmitted, tracked or profiled — ever.',
+    body: 'Forms and responses live in your browser’s local storage. Switch on the optional sync and answers go to a database you own — never to us.',
     tag: '05',
     tint: 'bg-sage-soft border-sage/20',
   },
@@ -49,7 +49,7 @@ export const FAQS = [
   },
   {
     q: 'Where do my forms and responses go?',
-    a: 'Only into this browser’s local storage. Forms you build and responses you collect never touch a server. Clear your browser data and they’re gone — which is also the strongest privacy guarantee we can make.',
+    a: 'By default, only into this browser’s local storage — clear your browser data and they’re gone. Forms always stay on your device. If you connect your own free Supabase project, responses are also written there so your other devices can read them, and that database belongs to you, not to WriteForm.',
   },
   {
     q: 'How does sharing work without a backend?',
@@ -57,7 +57,7 @@ export const FAQS = [
   },
   {
     q: 'How do responses from other people reach me?',
-    a: 'No server means a respondent’s browser can’t write into yours. Instead, when someone finishes your form they get a short response code with one-tap “Email it” (addressed to you if you set “Send responses to” in the builder), copy, or a .json download. Paste that code — or open the file — under Results → Import and the answer lands in your table, ready for CSV.',
+    a: 'Two ways. With sync switched on, a respondent’s answer is written straight to your database and appears in My forms and Results automatically. Without sync, their browser can’t write into yours, so the end screen gives them a short response code with one-tap “Email it” (addressed to you if you set “Send responses to” in the builder), copy, or a .json download — paste that under Results → Import and it lands in your table, ready for CSV.',
   },
   {
     q: 'Can I embed a form on my website?',

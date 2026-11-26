@@ -3,6 +3,8 @@
 // Shared links carry the *entire form definition* in the URL hash, so a
 // recipient can fill it without any account or server round-trip.
 
+import { randomKey } from './sync'
+
 const FORMS_KEY = 'writeform:forms'
 const responsesKey = (id) => `writeform:responses:${id}`
 const formCacheKey = (id) => `writeform:formcache:${id}`
@@ -32,6 +34,7 @@ export function emptyForm() {
     theme: 'coral',
     askName: true,
     responseEmail: '',
+    ownerKey: randomKey(),
     questions: [
       { id: uid(), type: 'short', label: 'How can we help?', required: true, options: [] },
     ],
@@ -69,9 +72,25 @@ export function getForm(id) {
   return loadForms().find((f) => f.id === id) ?? null
 }
 
+/**
+ * Forms created before sync existed have no owner key. Generate one and
+ * persist it the first time the form is used, so older forms can sync too.
+ */
+export function ensureOwnerKey(form) {
+  if (!form?.id) return null
+  if (form.ownerKey) return form.ownerKey
+  const forms = loadForms()
+  const index = forms.findIndex((f) => f.id === form.id)
+  if (index < 0) return null
+  const key = randomKey()
+  forms[index] = { ...forms[index], ownerKey: key }
+  window.localStorage.setItem(FORMS_KEY, JSON.stringify(forms))
+  return key
+}
+
 export function upsertForm(form) {
   const forms = loadForms()
-  const next = { ...form, updatedAt: Date.now() }
+  const next = { ...form, ownerKey: form.ownerKey || randomKey(), updatedAt: Date.now() }
   const index = forms.findIndex((f) => f.id === form.id)
   if (index >= 0) forms[index] = next
   else forms.unshift(next)

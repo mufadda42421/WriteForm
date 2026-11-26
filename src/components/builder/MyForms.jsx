@@ -1,9 +1,10 @@
-import { useState } from 'react'
-import { ArrowLeft, Plus, BarChart3, Play, Share2, Trash2, Inbox, FileText } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowLeft, Plus, BarChart3, Play, Share2, Trash2, Inbox, FileText, RefreshCw } from 'lucide-react'
 import Logo from '../Logo'
 import ShareModal from '../ShareModal'
 import { useToast } from '../../lib/toast-context'
-import { loadForms, loadResponses, deleteForm, effectiveQuestions } from '../../lib/store'
+import { loadForms, loadResponses, deleteForm, effectiveQuestions, ensureOwnerKey, mergeResponses } from '../../lib/store'
+import { syncEnabled, claimForm, pullResponses } from '../../lib/sync'
 import { THEMES } from '../../lib/themes'
 
 export default function MyForms() {
@@ -11,8 +12,33 @@ export default function MyForms() {
   const [forms, setForms] = useState(() => loadForms())
   const [shareForm, setShareForm] = useState(null)
   const [confirmDelete, setConfirmDelete] = useState(null)
+  const [syncing, setSyncing] = useState(false)
 
   const refresh = () => setForms(loadForms())
+
+  const syncAll = async () => {
+    if (!syncEnabled) return
+    setSyncing(true)
+    const list = loadForms()
+    await Promise.all(list.map(async (form) => {
+      try {
+        const key = ensureOwnerKey(form)
+        if (!key) return
+        await claimForm(form.id, key)
+        const remote = await pullResponses(form.id, key)
+        mergeResponses(form.id, remote)
+      } catch {
+        // One unreachable form shouldn't block the rest of the workspace.
+      }
+    }))
+    setForms(loadForms())
+    setSyncing(false)
+  }
+
+  useEffect(() => {
+    syncAll()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const handleDelete = (form) => {
     deleteForm(form.id)
@@ -30,9 +56,22 @@ export default function MyForms() {
             <Logo onDark={false} className="hidden scale-90 sm:inline-flex" />
             <span className="font-display font-bold text-ink sm:hidden">writeform</span>
           </a>
-          <a href="#/builder" className="sheen inline-flex items-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-sm font-bold text-cream transition-transform hover:scale-[1.03]">
-            <Plus size={16} aria-hidden="true" /> New form
-          </a>
+          <div className="flex items-center gap-2">
+            {syncEnabled && (
+              <button
+                type="button"
+                onClick={syncAll}
+                disabled={syncing}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-ink/20 px-3 py-2.5 text-sm font-bold text-ink/70 transition-colors hover:border-ink hover:text-ink disabled:opacity-50"
+              >
+                <RefreshCw size={15} className={syncing ? 'animate-spin' : ''} aria-hidden="true" />
+                <span className="hidden sm:inline">{syncing ? 'Syncing' : 'Sync'}</span>
+              </button>
+            )}
+            <a href="#/builder" className="sheen inline-flex items-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-sm font-bold text-cream transition-transform hover:scale-[1.03]">
+              <Plus size={16} aria-hidden="true" /> New form
+            </a>
+          </div>
         </div>
       </header>
 
@@ -41,7 +80,11 @@ export default function MyForms() {
           <div>
             <p className="font-mono text-[10px] font-medium uppercase tracking-[0.3em] text-coral">Workspace</p>
             <h1 className="mt-2 font-display text-4xl font-bold tracking-tight text-ink sm:text-5xl">My forms</h1>
-            <p className="mt-2 max-w-md text-ink/65">Everything you build lives in this browser. Open a form to build, share it, or read its responses.</p>
+            <p className="mt-2 max-w-md text-ink/65">
+              {syncEnabled
+                ? 'Build here, share anywhere. Answers from other devices sync into these counts automatically.'
+                : 'Everything you build lives in this browser. Open a form to build, share it, or read its responses.'}
+            </p>
           </div>
         </div>
 

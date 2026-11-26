@@ -2,7 +2,7 @@
 
 A **free, local-first conversational form platform** — build a form in minutes, share it with a single link, and keep every response in your own browser.
 
-> WriteForm is an independent, educational, non-commercial project built to study the conversational-form pattern. It is **not affiliated with Typeform S.L.** No login system, no pricing, no AI features — and nothing you build here ever leaves your device.
+> WriteForm is an independent, educational, non-commercial project built to study the conversational-form pattern. It is **not affiliated with Typeform S.L.** No login system, no pricing, no AI features — and by default nothing you build here leaves your device.
 
 ## What it does
 
@@ -18,6 +18,26 @@ A **free, local-first conversational form platform** — build a form in minutes
 
 React 19 · Vite 8 · Tailwind CSS 4 · lucide-react. No backend, no router library — a tiny hand-rolled hash router (`src/lib/useHashRoute.js`) and a localStorage persistence layer (`src/lib/store.js`).
 
+## Turn on automatic sync (optional)
+
+Out of the box WriteForm is fully local: answers come back as `WRF1` codes you import. Add a free Supabase project and they arrive by themselves instead.
+
+1. Create a project at [supabase.com](https://supabase.com) (free tier is plenty).
+2. **SQL Editor → New query** → paste [`supabase/schema.sql`](supabase/schema.sql) → **Run**.
+3. **Project Settings → API** → copy the **Project URL** and the **anon public** key.
+4. Create `.env` next to `package.json`:
+
+```bash
+VITE_SUPABASE_URL=https://<project-ref>.supabase.co
+VITE_SUPABASE_ANON_KEY=<anon public key>
+```
+
+5. `npm run build` (or restart `npm run dev`).
+
+What changes: the responder pushes the answer to Supabase the moment they finish, **My forms** pulls every form's answers on load, and **Results** auto-syncs with a manual **Sync** button. Without the keys nothing breaks — the send/import flow is the fallback.
+
+**Security model.** The anon key ships in the bundle, which is normal for Supabase. The tables are not readable with it: respondents insert through `wf_submit()`, and reads go through `wf_pull_responses()`, which requires the form's secret owner key. That key is generated in the builder, kept in the owner's `localStorage`, and deliberately left out of share links — so a respondent can submit but never read other answers.
+
 ## Commands
 
 ```bash
@@ -29,7 +49,9 @@ npm run preview    # preview the production build
 
 ## Privacy model
 
-Forms and responses live in `localStorage` only. Share links encode the form *questions* in the URL hash — never responses. No cookies, no tracking, no analytics, no servers.
+Forms and responses live in `localStorage`. Share links encode the form *questions* in the URL hash — never responses. No cookies, no tracking, no analytics, and no WriteForm servers.
+
+Sync is **opt-in**: point the build at your own Supabase project and answers are also written there (see above). Nothing is sent anywhere until you do.
 
 ### How responses get back to you
 

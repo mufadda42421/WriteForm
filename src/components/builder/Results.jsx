@@ -1,12 +1,13 @@
-import { useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Share2, Download, Trash2, Inbox, Star, ExternalLink, AlertCircle, Upload, FileJson, Check } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, Share2, Download, Trash2, Inbox, Star, ExternalLink, AlertCircle, Upload, FileJson, Check, RefreshCw } from 'lucide-react'
 import Logo from '../Logo'
 import Modal from '../Modal'
 import ShareModal from '../ShareModal'
 import { useToast } from '../../lib/toast-context'
+import { syncEnabled, claimForm, pullResponses } from '../../lib/sync'
 import {
   getForm, getCachedForm, loadResponses, clearResponses, saveResponses,
-  formToCSV, downloadFile, shareUrl, effectiveQuestions,
+  formToCSV, downloadFile, shareUrl, effectiveQuestions, ensureOwnerKey,
   decodeResponse, extractResponses, mergeResponses,
 } from '../../lib/store'
 
@@ -52,6 +53,30 @@ export default function Results({ formId }) {
   const [importText, setImportText] = useState('')
   const [importNote, setImportNote] = useState(null) // { tone: 'ok' | 'error', text }
   const fileRef = useRef(null)
+  const [syncState, setSyncState] = useState(syncEnabled ? 'idle' : 'off') // idle · syncing · synced · error
+  const [lastSync, setLastSync] = useState(null)
+
+  const syncNow = async () => {
+    if (!syncEnabled || !form) return
+    setSyncState('syncing')
+    try {
+      const key = ensureOwnerKey(form)
+      if (!key) { setSyncState('error'); return }
+      await claimForm(form.id, key)
+      const remote = await pullResponses(form.id, key)
+      mergeResponses(form.id, remote)
+      setResponses(loadResponses(form.id))
+      setLastSync(Date.now())
+      setSyncState('synced')
+    } catch {
+      setSyncState('error')
+    }
+  }
+
+  useEffect(() => {
+    syncNow()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const effective = useMemo(() => (form ? effectiveQuestions(form) : []), [form])
   const summaries = useMemo(() => (form ? effective.map((q) => buildSummary(q, responses)) : []), [form, effective, responses])
@@ -131,7 +156,13 @@ export default function Results({ formId }) {
             <Logo onDark={false} className="hidden scale-90 sm:inline-flex" />
             <span className="font-display font-bold text-ink sm:hidden">writeform</span>
           </a>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {syncEnabled && (
+              <button type="button" onClick={syncNow} disabled={syncState === 'syncing'} className="inline-flex items-center gap-1.5 rounded-xl border border-ink/20 px-3 py-2 text-xs font-bold text-ink transition-colors hover:border-ink hover:bg-ink hover:text-cream disabled:opacity-50 sm:text-sm">
+                <RefreshCw size={14} className={syncState === 'syncing' ? 'animate-spin' : ''} aria-hidden="true" />
+                <span className="hidden sm:inline">Sync</span>
+              </button>
+            )}
             <button type="button" onClick={() => { setImportOpen(true); setImportNote(null) }} className="inline-flex items-center gap-1.5 rounded-xl border border-ink/20 px-3 py-2 text-xs font-bold text-ink transition-colors hover:border-ink hover:bg-ink hover:text-cream sm:text-sm">
               <Upload size={14} aria-hidden="true" /> Import
             </button>
@@ -148,9 +179,22 @@ export default function Results({ formId }) {
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
-            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.3em] text-coral">Responses — this device only</p>
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.3em] text-coral">
+              {syncEnabled ? 'Responses — synced from every device' : 'Responses — this device only'}
+            </p>
             <h1 className="mt-2 truncate font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl" title={form.title}>{form.title || 'Untitled form'}</h1>
-            <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-ink/45">{responses.length} response{responses.length === 1 ? '' : 's'} · stored locally</p>
+            <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-ink/45">{responses.length} response{responses.length === 1 ? '' : 's'} · {syncEnabled ? 'auto-synced' : 'stored locally'}</p>
+            {syncEnabled && (
+              <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.2em] text-ink/35">
+                {syncState === 'syncing'
+                  ? 'Syncing…'
+                  : syncState === 'error'
+                    ? 'Sync unavailable — codes still import'
+                    : syncState === 'synced'
+                      ? `Synced${lastSync ? ` · ${new Date(lastSync).toLocaleTimeString()}` : ''}`
+                      : 'Auto-sync ready'}
+              </p>
+            )}
           </div>
           {responses.length > 0 && (confirmClear ? (
             <span className="inline-flex items-center gap-2 rounded-xl border border-rose/40 bg-rose-soft px-3 py-2">
@@ -169,7 +213,11 @@ export default function Results({ formId }) {
           <div className="mt-12 flex flex-col items-center rounded-3xl border border-dashed border-ink/25 bg-cream/60 px-6 py-16 text-center">
             <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-sand"><Inbox size={28} className="text-ink/40" aria-hidden="true" /></span>
             <h2 className="mt-5 font-display text-2xl font-bold text-ink">Waiting for the first answer</h2>
-            <p className="mt-1.5 max-w-md text-ink/60">A respondent’s browser can’t write to yours, so answers come back as a short code they send you. Paste it here and it lands in this table.</p>
+            <p className="mt-1.5 max-w-md text-ink/60">
+              {syncEnabled
+                ? 'Share the link — answers submitted on any device arrive here automatically. You can still import a code by hand.'
+                : 'A respondent’s browser can’t write to yours, so answers come back as a short code they send you. Paste it here and it lands in this table.'}
+            </p>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
               <a href={`#/f/${shareUrl(form).split('#/f/')[1]}`} className="inline-flex items-center gap-2 rounded-2xl bg-ink px-5 py-3 text-sm font-bold text-cream"><ExternalLink size={15} aria-hidden="true" /> Open the form</a>
               <button type="button" onClick={() => setShareOpen(true)} className="sheen inline-flex items-center gap-2 rounded-2xl bg-coral px-5 py-3 text-sm font-bold text-white"><Share2 size={15} aria-hidden="true" /> Share the link</button>

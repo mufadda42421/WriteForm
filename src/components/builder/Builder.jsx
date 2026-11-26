@@ -9,6 +9,7 @@ import { THEMES } from '../../lib/themes'
 import ShareModal from '../ShareModal'
 import { useToast } from '../../lib/toast-context'
 import { QUESTION_TYPES, emptyForm, getForm, upsertForm, uid } from '../../lib/store'
+import { syncEnabled, claimForm } from '../../lib/sync'
 import { TEMPLATES } from '../../data/content'
 
 const TYPE_ICONS = {
@@ -94,9 +95,11 @@ export default function Builder({ params }) {
   }
 
   const save = () => {
-    upsertForm(draft)
+    const saved = upsertForm(draft)
+    setDraft(saved)
     setDirty(false)
-    showToast('Form saved in this browser — find it under My forms')
+    showToast(syncEnabled ? 'Saved — answers from every device will sync here' : 'Form saved in this browser — find it under My forms')
+    if (syncEnabled) claimForm(saved.id, saved.ownerKey).catch(() => {})
   }
 
   const stats = useMemo(() => {

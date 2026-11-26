@@ -55,7 +55,7 @@ export default function Footer() {
       <div className="border-t border-cream/10">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-[11px] text-cream/45 sm:px-6 sm:flex-row sm:items-center sm:justify-between">
           <p>© {year} WriteForm Studio · Educational, non-commercial</p>
-          <p className="font-mono uppercase tracking-[0.2em]">No cookies · No tracking · No servers</p>
+          <p className="font-mono uppercase tracking-[0.2em]">No cookies · No tracking · No accounts</p>
         </div>
       </div>
 
@@ -64,7 +64,8 @@ export default function Footer() {
           <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-sage-soft text-sage"><ShieldCheck size={22} aria-hidden="true" /></span>
           <h2 id="privacy-title" className="mt-3 font-display text-2xl font-bold tracking-tight text-ink">Privacy, plainly</h2>
           <div className="mt-4 space-y-3 text-[15px] leading-relaxed text-ink/75">
-            <p>WriteForm has no backend. Forms you build and responses you collect are stored only in this browser’s local storage — nothing leaves your device, ever.</p>
+            <p>WriteForm has no backend of its own. By default, forms you build and responses you collect are stored only in this browser’s local storage — nothing leaves your device.</p>
+            <p>Sync is opt-in and uses your own Supabase project: answers are written to a database you control, and only your secret owner key can read them back. Without those keys configured, answers return as response codes you import yourself.</p>
             <p>Share links carry the form definition in the URL hash. They travel when you send them, and the browser that opens the link rebuilds the form locally. Responses submitted through a link are saved in the collecting browser and can be exported to CSV there.</p>
             <p>WriteForm is not affiliated with Typeform S.L. “Typeform” is referenced solely to describe the conversational-form pattern this project studies.</p>
           </div>

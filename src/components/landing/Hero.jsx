@@ -27,7 +27,7 @@ export default function Hero() {
 
           <p className="fade-up fade-up-2 mt-6 max-w-md text-lg leading-relaxed text-ink/75">
             WriteForm is a complete platform for building, sharing and answering forms —
-            free forever, entirely inside your browser. No accounts, no servers, no fuss.
+            free forever, no accounts, no fuss.
           </p>
 
           <div className="fade-up fade-up-3 mt-8 flex flex-col gap-3 sm:flex-row">

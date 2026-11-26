@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, ArrowLeft, RotateCcw, Star, CheckCircle2, Copy, Check, Mail, Download } from 'lucide-react'
 import { addResponse, effectiveQuestions, encodeResponse, downloadFile } from '../lib/store'
+import { syncEnabled, pushResponse } from '../lib/sync'
 import { THEMES } from '../lib/themes'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
@@ -13,6 +14,7 @@ export default function Responder({ form, storage = true, compact = false, onSub
   const [answers, setAnswers] = useState({})
   const [error, setError] = useState('')
   const [savedResponse, setSavedResponse] = useState(null)
+  const [syncState, setSyncState] = useState('idle') // idle · sending · sent · failed
   const [copied, setCopied] = useState(false)
   const inputRef = useRef(null)
   const rootRef = useRef(null)
@@ -55,7 +57,16 @@ export default function Responder({ form, storage = true, compact = false, onSub
       return
     }
     if (step === total) {
-      if (storage) setSavedResponse(addResponse(form, answers))
+      if (storage) {
+        const response = addResponse(form, answers)
+        setSavedResponse(response)
+        if (syncEnabled) {
+          setSyncState('sending')
+          pushResponse(form.id, response)
+            .then(() => setSyncState('sent'))
+            .catch(() => setSyncState('failed'))
+        }
+      }
       onSubmit?.(answers)
       setStep(total + 1)
       return
@@ -71,7 +82,7 @@ export default function Responder({ form, storage = true, compact = false, onSub
     window.setTimeout(() => setStep((s) => Math.min(s + 1, total + 1)), 240)
   }
 
-  const reset = () => { setStep(0); setAnswers({}); setError(''); setSavedResponse(null); setCopied(false) }
+  const reset = () => { setStep(0); setAnswers({}); setError(''); setSavedResponse(null); setSyncState('idle'); setCopied(false) }
 
   const responseCode = savedResponse ? encodeResponse(form.id, savedResponse) : ''
   const ownerEmail = (form?.responseEmail || '').trim()
@@ -225,8 +236,12 @@ export default function Responder({ form, storage = true, compact = false, onSub
           <h3 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">That’s everything.</h3>
 
           {storage ? (
-            <p className="max-w-xs text-sm leading-snug text-ink/60">
-              Saved on this device. Answers don’t travel on their own — send this code to the form owner so it reaches their results.
+            <p className={`max-w-xs text-sm leading-snug ${syncState === 'sent' ? 'font-semibold text-sage' : 'text-ink/60'}`}>
+              {syncState === 'sent'
+                ? 'Delivered to the form owner automatically.'
+                : syncState === 'sending'
+                  ? 'Sending your answer to the form owner…'
+                  : 'Saved on this device. Answers don’t travel on their own — send this code to the form owner so it reaches their results.'}
             </p>
           ) : (
             <p className="max-w-xs text-ink/60">Thanks — that’s the WriteForm rhythm.</p>
@@ -234,11 +249,15 @@ export default function Responder({ form, storage = true, compact = false, onSub
 
           {storage && savedResponse && (
             <div className="mt-1 w-full max-w-md rounded-2xl border border-ink/12 bg-paper p-4 text-left">
-              <p className="font-mono text-[9px] font-medium uppercase tracking-[0.25em] text-ink/45">Send your response</p>
+              <p className="font-mono text-[9px] font-medium uppercase tracking-[0.25em] text-ink/45">
+                {syncState === 'sent' ? 'Backup copy' : 'Send your response'}
+              </p>
               <p className="mt-1.5 text-xs leading-snug text-ink/65">
-                {ownerEmail
-                  ? `Tap “Email it” and your answer goes straight to ${ownerEmail}.`
-                  : 'Copy the code and send it to whoever shared this form — they import it in one tap.'}
+                {syncState === 'sent'
+                  ? 'Your answer is already in their results. Keep a copy in case it ever needs importing again.'
+                  : ownerEmail
+                    ? `Tap “Email it” and your answer goes straight to ${ownerEmail}.`
+                    : 'Copy the code and send it to whoever shared this form — they import it in one tap.'}
               </p>
 
               <div className="mt-3 flex flex-wrap gap-2">

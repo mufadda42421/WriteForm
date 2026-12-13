@@ -36,7 +36,22 @@ VITE_SUPABASE_ANON_KEY=<publishable or anon key>
 
 What changes: the responder pushes the answer to Supabase the moment they finish, **My forms** pulls every form's answers on load, and **Results** auto-syncs with a manual **Sync** button. Without the keys nothing breaks — the send/import flow is the fallback.
 
-**Security model.** The anon key ships in the bundle, which is normal for Supabase. The tables are not readable with it: respondents insert through `wf_submit()`, and reads go through `wf_pull_responses()`, which requires the form's secret owner key. That key is generated in the builder, kept in the owner's `localStorage`, and deliberately left out of share links — so a respondent can submit but never read other answers.
+### Where the keys live
+
+Keys are configuration, never source. Nothing here is committed.
+
+| Where | Holds | Committed? |
+|---|---|---|
+| `.env` | your project URL + publishable key | never — gitignored |
+| Vercel / Netlify / Pages **environment variables** | same two values | no — set in the host's dashboard |
+| GitHub Actions **secrets** | same two values, if you build in CI | no — encrypted |
+| `supabase/schema.sql` | table + RPC definitions only | yes |
+
+Hosting platforms build from git, so they never see your local `.env`. Setting the variables there and redeploying is what makes sync work in production — a build without them compiles the sync client away entirely.
+
+**Security model.** The publishable (or legacy anon) key ships inside the JavaScript bundle, which is normal and safe for Supabase — it's an identifier, not a password. The tables are not readable with it: respondents insert through `wf_submit()`, and reads go through `wf_pull_responses()`, which requires the form's secret owner key. That key is generated in the builder, kept in the owner's `localStorage`, and deliberately left out of share links — so a respondent can submit but never read other answers.
+
+The genuinely secret values are `sb_secret_…` / `service_role` (bypasses all row-level security, must never reach a browser) and each form's `ownerKey`. Neither appears anywhere in this repo.
 
 ## Commands
 

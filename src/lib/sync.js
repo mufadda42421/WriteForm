@@ -5,24 +5,32 @@
 // variables and responses are *also* delivered automatically:
 //
 //   VITE_SUPABASE_URL=https://<project>.supabase.co
-//   VITE_SUPABASE_ANON_KEY=<anon public key>
+//   VITE_SUPABASE_ANON_KEY=<anon public key or sb_publishable_…>
 //
-// The anon key is public by design — row-level security plus the RPCs in
-// supabase/schema.sql keep the table unreadable without a form's owner key.
+// Either key name works (VITE_SUPABASE_PUBLISHABLE_KEY is accepted too). Both
+// resolve to the anon Postgres role, so the same grants apply. Keys are public
+// by design — row-level security plus the RPCs in supabase/schema.sql keep the
+// table unreadable without a form's owner key.
 
 const BASE = String(import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\/+$/, '')
-const ANON = String(import.meta.env.VITE_SUPABASE_ANON_KEY ?? '')
+const KEY = String(
+  import.meta.env.VITE_SUPABASE_ANON_KEY ||
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+  '',
+)
 
-export const syncEnabled = Boolean(BASE && ANON)
+export const syncEnabled = Boolean(BASE && KEY)
 
 async function rpc(name, args) {
+  // Legacy anon keys are JWTs and belong in both headers. Newer publishable
+  // keys are opaque strings that Supabase only accepts on `apikey`, so sending
+  // one as a bearer token would fail.
+  const headers = { 'Content-Type': 'application/json', apikey: KEY }
+  if (KEY.startsWith('eyJ')) headers.Authorization = `Bearer ${KEY}`
+
   const res = await fetch(`${BASE}/rest/v1/rpc/${name}`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: ANON,
-      Authorization: `Bearer ${ANON}`,
-    },
+    headers,
     body: JSON.stringify(args),
   })
   if (!res.ok) {

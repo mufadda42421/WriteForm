@@ -24,12 +24,12 @@ Out of the box WriteForm is fully local: answers come back as `WRF1` codes you i
 
 1. Create a project at [supabase.com](https://supabase.com) (free tier is plenty).
 2. **SQL Editor → New query** → paste [`supabase/schema.sql`](supabase/schema.sql) → **Run**.
-3. **Project Settings → API** → copy the **Project URL** and the **anon public** key.
+3. Copy the **Project URL** and either the **publishable key** (`sb_publishable_…`) or the legacy **anon** key (`eyJ…`) from the **Connect** dialog or **Project Settings → API Keys**.
 4. Create `.env` next to `package.json`:
 
 ```bash
 VITE_SUPABASE_URL=https://<project-ref>.supabase.co
-VITE_SUPABASE_ANON_KEY=<anon public key>
+VITE_SUPABASE_ANON_KEY=<publishable or anon key>
 ```
 
 5. `npm run build` (or restart `npm run dev`).
